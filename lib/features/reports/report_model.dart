@@ -98,3 +98,35 @@ class ReportChartScale {
       minimum + i * step,
   ];
 }
+
+/// Civil days on the horizontal axis, independent of DST and UTC offsets.
+class ReportChartDateScale {
+  final DateTime start, end;
+  const ReportChartDateScale._(this.start, this.end);
+  factory ReportChartDateScale.fromDates(Iterable<DateTime> dates) {
+    final ordered = dates.toList()..sort();
+    if (ordered.isEmpty) throw ArgumentError('Asse date senza letture');
+    final first = ordered.first, last = ordered.last;
+    return ReportChartDateScale._(
+      DateTime.utc(first.year, first.month, first.day),
+      DateTime.utc(last.year, last.month, last.day + 1),
+    );
+  }
+  double position(DateTime wall) =>
+      (wall.millisecondsSinceEpoch - start.millisecondsSinceEpoch) /
+      (end.millisecondsSinceEpoch - start.millisecondsSinceEpoch);
+
+  List<DateTime> get ticks {
+    final days = end.difference(start).inDays;
+    final count = math.min(days, 7);
+    return [
+      for (var i = 0; i < count; i++)
+        DateTime.utc(
+          start.year,
+          start.month,
+          start.day + (count == 1 ? 0 : (i * (days - 1) / (count - 1)).round()),
+          12,
+        ),
+    ];
+  }
+}

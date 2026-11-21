@@ -328,12 +328,10 @@ pw.Widget _chart(
   ];
   final scale = ReportChartScale.fromValues(values);
   final minY = scale.minimum, maxY = scale.maximum;
-  final first = s.rows.first.wall.millisecondsSinceEpoch;
-  final last = s.rows.last.wall.millisecondsSinceEpoch;
+  final dates = ReportChartDateScale.fromDates(s.rows.map((m) => m.wall));
   const width = 456.0, height = 110.0, left = 32.0;
-  double x(Measurement m) => last == first
-      ? width / 2
-      : (m.wall.millisecondsSinceEpoch - first) / (last - first) * width;
+  const bottom = 20.0;
+  double x(Measurement m) => dates.position(m.wall) * width;
   double y(num n) => (n - minY) / (maxY - minY) * height;
   return pw.Column(
     crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -354,7 +352,7 @@ pw.Widget _chart(
         child: pw.Stack(
           children: [
             pw.CustomPaint(
-              size: const PdfPoint(left + width + 8, height + 14),
+              size: const PdfPoint(left + width + 8, bottom + height + 14),
               painter: (g, size) {
                 g.saveContext();
                 for (final tick in scale.ticks) {
@@ -364,9 +362,9 @@ pw.Widget _chart(
                     ..setLineDashPattern([3, 3])
                     ..drawLine(
                       left + 4,
-                      y(tick) + 4,
+                      bottom + y(tick) + 4,
                       left + width + 4,
-                      y(tick) + 4,
+                      bottom + y(tick) + 4,
                     )
                     ..strokePath()
                     ..setLineDashPattern();
@@ -374,8 +372,20 @@ pw.Widget _chart(
                 g
                   ..setStrokeColor(_ink)
                   ..setLineWidth(.5)
-                  ..drawLine(left + 4, 4, left + 4, height + 4)
+                  ..drawLine(
+                    left + 4,
+                    bottom + 4,
+                    left + 4,
+                    bottom + height + 4,
+                  )
+                  ..drawLine(left + 4, bottom + 4, left + width + 4, bottom + 4)
                   ..strokePath();
+                for (final day in dates.ticks) {
+                  final tickX = left + 4 + dates.position(day) * width;
+                  g
+                    ..drawLine(tickX, bottom + 4, tickX, bottom)
+                    ..strokePath();
+                }
                 // All coordinates remain vector paths. Exact observations, straight segments, no invented dates.
                 for (final metric in metrics) {
                   final color = metric == Metric.diastolic ? _green : _blue;
@@ -385,9 +395,9 @@ pw.Widget _chart(
                   for (var i = 1; i < s.rows.length; i++) {
                     g.drawLine(
                       left + x(s.rows[i - 1]) + 4,
-                      y(metric.value(s.rows[i - 1])) + 4,
+                      bottom + y(metric.value(s.rows[i - 1])) + 4,
                       left + x(s.rows[i]) + 4,
-                      y(metric.value(s.rows[i])) + 4,
+                      bottom + y(metric.value(s.rows[i])) + 4,
                     );
                   }
                   g.strokePath();
@@ -396,11 +406,16 @@ pw.Widget _chart(
                       PdfColor.fromInt(metric.rangeHex(metric.value(m))),
                     );
                     if (metric == Metric.diastolic) {
-                      g.drawRect(left + x(m) + 2, y(metric.value(m)) + 2, 4, 4);
+                      g.drawRect(
+                        left + x(m) + 2,
+                        bottom + y(metric.value(m)) + 2,
+                        4,
+                        4,
+                      );
                     } else {
                       g.drawEllipse(
                         left + x(m) + 4,
-                        y(metric.value(m)) + 4,
+                        bottom + y(metric.value(m)) + 4,
                         2,
                         2,
                       );
@@ -414,13 +429,28 @@ pw.Widget _chart(
             for (final tick in scale.ticks)
               pw.Positioned(
                 left: 0,
-                bottom: y(tick),
+                bottom: bottom + y(tick),
                 child: pw.SizedBox(
                   width: left - 3,
                   height: 8,
                   child: pw.Align(
                     alignment: pw.Alignment.centerRight,
                     child: text(_axisNumber(tick), size: 7),
+                  ),
+                ),
+              ),
+            for (final day in dates.ticks)
+              pw.Positioned(
+                left: (left + 4 + dates.position(day) * width - 24)
+                    .clamp(left + 4, left + width + 4 - 48)
+                    .toDouble(),
+                bottom: 4,
+                child: pw.SizedBox(
+                  width: 48,
+                  height: 10,
+                  child: pw.Align(
+                    alignment: pw.Alignment.center,
+                    child: text(displayDate(dateKey(day)), size: 7),
                   ),
                 ),
               ),
@@ -440,10 +470,11 @@ pw.Widget _chart(
           ),
         ],
       ),
-      text(
-        'Ogni punto è una lettura originale; nessun valore inserito nei giorni senza dati.',
-        size: 8,
-      ),
+      if (metrics.length == 2)
+        text(
+          'Ogni punto è una lettura originale; nessun valore inserito nei giorni senza dati.',
+          size: 8,
+        ),
     ],
   );
 }

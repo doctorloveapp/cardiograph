@@ -19,6 +19,47 @@ import 'package:cardiograph/features/measurements/measurement.dart';
 
 void main() {
   test(
+    'Asse giorni PDF: giorno singolo, bisestile, cambio anno e periodi lunghi',
+    () {
+      for (final dates in [
+        [DateTime.utc(2024, 2, 29, 6)],
+        [DateTime.utc(2024, 2, 28, 8), DateTime.utc(2024, 3, 1, 21)],
+        [DateTime.utc(2024, 12, 30, 8), DateTime.utc(2025, 1, 5, 21)],
+        [DateTime.utc(2024, 3, 30, 8), DateTime.utc(2024, 4, 1, 21)],
+        [DateTime.utc(2020, 1, 1, 8), DateTime.utc(2026, 11, 21, 21)],
+      ]) {
+        final axis = ReportChartDateScale.fromDates(dates.reversed);
+        final ticks = axis.ticks;
+        expect(ticks.length, inInclusiveRange(1, 7));
+        expect(ticks.toSet().length, ticks.length);
+        expect(ticks.first.day, dates.first.day);
+        expect(ticks.last.day, dates.last.day);
+        expect(ticks.first.month, dates.first.month);
+        expect(ticks.last.month, dates.last.month);
+        expect(ticks.last.year, dates.last.year);
+        for (final date in dates) {
+          expect(axis.position(date), inInclusiveRange(0, 1));
+        }
+        for (var i = 1; i < ticks.length; i++) {
+          expect(
+            axis.position(ticks[i]),
+            greaterThan(axis.position(ticks[i - 1])),
+          );
+        }
+      }
+      final single = ReportChartDateScale.fromDates([
+        DateTime.utc(2024, 2, 29, 8),
+      ]);
+      expect(single.position(single.ticks.single), .5);
+      final leap = ReportChartDateScale.fromDates([
+        DateTime.utc(2024, 2, 28),
+        DateTime.utc(2024, 3, 1),
+      ]);
+      expect(leap.ticks, contains(DateTime.utc(2024, 2, 29, 12)));
+      expect(() => ReportChartDateScale.fromDates([]), throwsArgumentError);
+    },
+  );
+  test(
     'Scale PDF: valori regolari leggibili, estremi compresi, unità separate',
     () {
       for (final values in [
@@ -163,7 +204,7 @@ void main() {
     () async {
       final logo = File('assets/logo.png').readAsBytesSync();
       final font = File('assets/fonts/Roboto-Regular.ttf').readAsBytesSync();
-      for (final n in [2, 72]) {
+      for (final n in [1, 2, 72]) {
         final rows = [
           for (var i = 0; i < n; i++)
             reading(
@@ -200,11 +241,16 @@ void main() {
         expect(raw.toLowerCase(), isNot(contains('dan king')));
         final pages = RegExp(r'/Type\s*/Page\b').allMatches(raw).length;
         expect(pages, greaterThanOrEqualTo(3));
+        expect(pages, lessThanOrEqualTo(n == 72 ? 6 : 3));
         if (Platform.environment['CARDIOGRAPH_PDF_SAMPLES'] == '1') {
           final directory = Directory('output/pdf')
             ..createSync(recursive: true);
           File(
-            '${directory.path}/${n == 2 ? 'breve' : 'multipagina'}.pdf',
+            '${directory.path}/${n == 1
+                ? 'giorno'
+                : n == 2
+                ? 'breve'
+                : 'multipagina'}.pdf',
           ).writeAsBytesSync(bytes);
         }
       }

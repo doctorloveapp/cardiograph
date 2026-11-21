@@ -38,14 +38,14 @@ void main() {
     await db.close();
   });
   test(
-    'Versione pubblica unica 1.5.3 build 10, nessun suffisso di sviluppo',
+    'Versione pubblica unica 1.5.4 build 11, nessun suffisso di sviluppo',
     () {
-      expect(AppVersion.name, '1.5.3');
-      expect(AppVersion.build, 10);
-      expect(AppVersion.label, 'CardioGraph 1.5.3 (build 10)');
+      expect(AppVersion.name, '1.5.4');
+      expect(AppVersion.build, 11);
+      expect(AppVersion.label, 'CardioGraph 1.5.4 (build 11)');
       expect(
         File('pubspec.yaml').readAsStringSync(),
-        contains('version: 1.5.3+10'),
+        contains('version: 1.5.4+11'),
       );
       for (final p in [
         'README.md',
