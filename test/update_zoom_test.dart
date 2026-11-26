@@ -171,11 +171,54 @@ void main() {
     expect(selected.length, 2);
     expect(t.takeException(), isNull);
   });
+  testWidgets('Pressione e pulsazioni: fumetto 50 dp sopra il dito a 1X e 2X', (
+    t,
+  ) async {
+    for (final title in ['Pressione', 'Pulsazioni']) {
+      await t.pumpWidget(
+        MaterialApp(
+          theme: appTheme(false),
+          home: Scaffold(body: _ChartHarness(title: title)),
+        ),
+      );
+      await t.pumpAndSettle();
+      final headerPosition = t.getTopLeft(find.text(title));
+      for (final zoom in [false, true]) {
+        if (zoom) {
+          await t.tap(find.byKey(const ValueKey('chart-zoom-toggle')));
+          await t.pumpAndSettle();
+        }
+        final point = t.getCenter(find.byType(LineChart));
+        final press = await t.startGesture(point);
+        await t.pump(const Duration(milliseconds: 650));
+        final bubble = find.byKey(const ValueKey('chart-value-tooltip'));
+        expect(bubble, findsOneWidget);
+        final rect = t.getRect(bubble);
+        expect(point.dy - rect.bottom, greaterThanOrEqualTo(49.9));
+        expect(rect.top, greaterThanOrEqualTo(8));
+        expect(rect.left, greaterThanOrEqualTo(8));
+        expect(
+          rect.right,
+          lessThanOrEqualTo(
+            t.view.physicalSize.width / t.view.devicePixelRatio - 8,
+          ),
+        );
+        expect(t.getTopLeft(find.text(title)), headerPosition);
+        await press.up();
+        await t.pumpAndSettle();
+        expect(bubble, findsNothing);
+      }
+      await t.pumpWidget(const SizedBox());
+      await t.pumpAndSettle();
+    }
+    expect(t.takeException(), isNull);
+  });
 }
 
 class _ChartHarness extends StatefulWidget {
   final void Function(FlTouchEvent, LineTouchResponse?)? touch;
-  const _ChartHarness({this.touch});
+  final String title;
+  const _ChartHarness({this.touch, this.title = 'Pressione'});
   @override
   State<_ChartHarness> createState() => _ChartHarnessState();
 }
@@ -194,7 +237,7 @@ class _ChartHarnessState extends State<_ChartHarness> {
     children: [
       const SizedBox(height: 50),
       ZoomChartCard(
-        title: 'Pressione',
+        title: widget.title,
         legend: const Text('Massima / Minima'),
         onInteraction: (value) => locked.value = value,
         data: LineChartData(
