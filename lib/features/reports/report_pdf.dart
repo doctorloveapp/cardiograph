@@ -9,7 +9,9 @@ import '../analytics/analytics_model.dart';
 import '../measurements/measurement.dart';
 import 'report_model.dart';
 
-const _ink = PdfColor.fromInt(0xff16334b);
+// Print text and dark outlines in DeviceCMYK K-only, never navy/composite RGB.
+// PdfColors.black / PdfColorGrey still serialize as RGB in pdf 3.12.0.
+const _ink = PdfColorCmyk(0, 0, 0, 1);
 const _blue = PdfColor.fromInt(0xff1261c9);
 const _green = PdfColor.fromInt(0xff006b5e);
 
@@ -203,7 +205,7 @@ Future<Uint8List> buildReportPdf(
                     legendWidget: pw.Text(
                       '${distribution.percent(r).toStringAsFixed(1)}%',
                       style: regular.copyWith(
-                        color: PdfColors.black,
+                        color: _ink,
                         fontSize: distribution.percent(r) < 5 ? 7 : 11,
                         fontWeight: pw.FontWeight.bold,
                       ),

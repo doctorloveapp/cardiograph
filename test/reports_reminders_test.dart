@@ -17,6 +17,42 @@ import 'package:cardiograph/features/analytics/analytics_model.dart';
 import 'analytics_calendar_test.dart' show reading;
 import 'package:cardiograph/features/measurements/measurement.dart';
 
+// Inspect serialized page streams: a visually dark RGB color is not K-only.
+void expectKOnlyPdfText(Uint8List bytes) {
+  final raw = latin1.decode(bytes);
+  var textRuns = 0;
+  final operators = RegExp(
+    r'(?:(?:-?\d+(?:\.\d+)?)\s+){1,4}(?:rg|k|g)\b|\b(?:q|Q|BT)\b',
+  );
+  for (final stream in RegExp(
+    r'<</Filter/FlateDecode/Length (\d+)>>stream\r?\n',
+  ).allMatches(raw)) {
+    final data = latin1.decode(
+      zlib.decode(
+        bytes.sublist(stream.end, stream.end + int.parse(stream[1]!)),
+      ),
+    );
+    if (!RegExp(r'\bBT\s+/F\d+\s').hasMatch(data)) continue;
+    var fill = '0 g';
+    final stack = <String>[];
+    for (final operation in operators.allMatches(data)) {
+      final tokens = operation[0]!.trim().split(RegExp(r'\s+'));
+      switch (tokens.last) {
+        case 'q':
+          stack.add(fill);
+        case 'Q':
+          fill = stack.removeLast();
+        case 'BT':
+          expect(fill, '0 0 0 1 k', reason: 'Ogni testo deve usare K puro');
+          textRuns++;
+        default:
+          fill = tokens.join(' ');
+      }
+    }
+  }
+  expect(textRuns, greaterThan(0));
+}
+
 void main() {
   test(
     'Asse giorni PDF: giorno singolo, bisestile, cambio anno e periodi lunghi',
@@ -126,6 +162,7 @@ void main() {
         File('assets/logo.png').readAsBytesSync(),
         File('assets/fonts/Roboto-Regular.ttf').readAsBytesSync(),
       ));
+      expectKOnlyPdfText(bytes);
       expect(latin1.decode(bytes).toLowerCase(), isNot(contains('dan king')));
       expect(
         RegExp(r'/Type\s*/Page\b').allMatches(latin1.decode(bytes)).length,
@@ -236,6 +273,7 @@ void main() {
           heading: 'Campione sintetico · attività e qualità',
         );
         final bytes = await buildReportPdf((snapshot, logo, font));
+        expectKOnlyPdfText(bytes);
         final raw = latin1.decode(bytes);
         expect(raw.startsWith('%PDF-'), isTrue);
         expect(raw.toLowerCase(), isNot(contains('dan king')));
